@@ -35,9 +35,15 @@ GOAT_PROMPTS = [
 def extract(model_name: str, revision: str, names: list[str]) -> bytes:
     import numpy as np, torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(model_name, revision=revision)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_name, revision=revision, torch_dtype=torch.float16).cuda().eval()
+    from huggingface_hub import snapshot_download, HfApi
+    # Pin to the exact commit of the branch; from_pretrained(revision=) silently loaded main before.
+    sha = HfApi().list_repo_refs(model_name)
+    sha = {b.name: b.target_commit for b in sha.branches}[revision]
+    path = snapshot_download(model_name, revision=sha, allow_patterns=["*.json", "*.txt", "*.bin", "*.safetensors", "*.model"])
+    print(revision, sha, sorted(__import__("os").listdir(path)))
+    tok = AutoTokenizer.from_pretrained(path)
+    model = AutoModelForCausalLM.from_pretrained(path, torch_dtype=torch.float16).cuda().eval()
+    print(revision, "param checksum", float(next(model.parameters()).float().sum()))
     hf_cache.commit()
 
     # Residual stream at the LAST token of the player's name (where the entity is assembled).

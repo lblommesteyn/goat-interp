@@ -20,3 +20,8 @@ production (stats) or narrative (rings, MVPs, media volume)?
     .venv/Scripts/python data/build_labels.py --topx 250
     .venv/Scripts/modal run goat/modal_extract.py --revisions main
     .venv/Scripts/python goat/probe.py out/acts/EleutherAI_pythia-1.4b-deduped__main.npz
+
+## Gotcha
+Pythia-1.4b-deduped `step36000` (and `.bin` loading generally, under transformers 5.x) loads FINAL
+weights. Extraction pins the branch commit, loads safetensors, and logs a param checksum; reject any
+checkpoint whose checksum equals main (170.901). Verified distinct: step8000 78.73, step72000 133.17.

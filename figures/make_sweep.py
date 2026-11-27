@@ -35,10 +35,10 @@ def family_scatter(ycol, ylabel, title, sub, fname, ylim=None):
 
 family_scatter("fame_r2", "name recognition $R^2$ of GOAT score",
                "Bigger models lean less on name recognition", "Every Qwen generation follows the same curve. Mistral-7B is the outlier: it leans on stats most.",
-               "fig8_sweep_fame.png", (0.4, 1.0))
+               "t04_fame.png", (0.4, 1.0))
 family_scatter("probe_production", "best-layer probe $R^2$ (career production)",
                "Bigger models encode players' stats better", "Linear probe at the name token. Every family climbs with scale.",
-               "fig9_sweep_probe.png", (0.2, 0.9))
+               "t05_probe_size.png", (0.2, 0.9))
 
 # Fig 10: ablation flip rate
 mj = S[S.goat1 == "Michael Jordan"]
@@ -53,7 +53,7 @@ for y, r in zip(ys, rates):
 ax.set_yticks(ys, [l for _, l in conds]); ax.grid(axis="y", visible=False); ax.set_xlim(0, 1)
 ax.set_xlabel("share of Jordan-#1 models where LeBron becomes #1 after ablation")
 finish(fig, ax, "Delete 'accolades' and LeBron becomes the GOAT",
-       f"Across {len(mj)} models that pick Jordan. A random direction almost never flips it.", "fig10_sweep_flip.png",
+       f"Across {len(mj)} models that pick Jordan. A random direction almost never flips it.", "t01_flip.png",
        foot="*fame-matched: top decile vs. players with equal name recognition. Projected out of middle-to-last layers.")
 
 # Fig 11: head-to-head criteria heatmap (deep models that pass the MC control)
@@ -79,7 +79,7 @@ ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=10.5); ax.grid(Fa
 ax.tick_params(length=0); [s.set_visible(False) for s in ax.spines.values()]
 finish(fig, ax, "Jordan or LeBron? Asked criterion by criterion",
        "Orange = Jordan, blue = LeBron. All give Jordan peak, rings and fame. Several give LeBron longevity.",
-       "fig11_criteria.png", foot="Forced choice '(A)/(B)', both orders averaged (logit units). Models that fail a known-answer control are excluded.")
+       "t07_criteria.png", foot="Forced choice '(A)/(B)', both orders averaged (logit units). Models that fail a known-answer control are excluded.")
 
 # Fig 12: head knockout
 rows = []
@@ -99,4 +99,4 @@ ax.set_ylabel("Jordan preference (logit, A/B averaged)"); ax.axhline(0, color=IN
 ax.set_ylim(0, 7.5); ax.legend(frameon=False, fontsize=10.5, loc="upper left", ncol=3)
 finish(fig, ax, "A few attention heads carry the Jordan pick",
        "Top 20 heads (of ~1,000) carry 60-75% in Qwen1.5, Qwen3 and GLM. Mistral's pick is spread out.",
-       "fig12_knockout.png", foot="Heads ranked by direct logit attribution on 'Who is the GOAT? (A)/(B)'. Only models whose attribution sums to the measured logit.")
+       "t09_heads.png", foot="Heads ranked by direct logit attribution on 'Who is the GOAT? (A)/(B)'. Only models whose attribution sums to the measured logit.")

@@ -14,7 +14,7 @@ open-weight LMs (every Qwen generation 0.5B-35B, Mistral/Ministral, GLM-4, Muse-
 - Pile (Pythia's corpus): LeBron is mentioned 1.5x more, Jordan co-occurs with "GOAT"/"greatest" 1.7x more.
 - Didn't work: steering (damage, not a dial); decomposing the GOAT score into criterion weights.
 
-See `figures/thread.md` for the write-up and `figures/*.png` for every figure.
+Every figure is in `figures/`.
 
 ## Layout
 - `data/build_labels.py` -> `data/players.csv`: 1,075 players, career totals + awards (stats.nba.com)
@@ -30,6 +30,9 @@ See `figures/thread.md` for the write-up and `figures/*.png` for every figure.
     bash goat/deep.sh             # models in goat/deep_models.txt
     .venv/Scripts/python goat/summarize_sweep.py
     PYTHONPATH=figures .venv/Scripts/python figures/make_sweep.py
+    PYTHONPATH=figures .venv/Scripts/python figures/make_v4.py
+
+Figures are named by tweet order (`tNN_*.png`); superseded ones are in `figures/archive/`.
 
 ## Gotcha
 `from_pretrained(revision=...)` silently loaded final weights for Pythia checkpoints; extraction pins

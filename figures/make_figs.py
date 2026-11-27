@@ -117,7 +117,7 @@ def render():
     ax.set_ylabel("change in log p(A) - log p(B)")
     finish(fig, ax, "Fig. 5  Steering is damage, not a dial",
            "Pushing either way makes the model like the player less. No signed 'greatness' knob.",
-           "fig5_steering.png")
+           "t11_steering.png")
 
 
 if __name__ == "__main__":

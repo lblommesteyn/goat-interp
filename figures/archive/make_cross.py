@@ -5,6 +5,7 @@
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
+import sys; sys.path.insert(0, "figures")
 from make_figs import C, CTRL, INK, INK2, finish, OUT
 from sklearn.linear_model import LinearRegression
 

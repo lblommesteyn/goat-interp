@@ -21,7 +21,7 @@ Every figure is in `figures/`.
 - `goat/modal_pipeline.py`: per-model extraction, probes, fame-matched directions, ablations (Modal GPU)
 - `goat/modal_deep.py`: criteria, logit lens, head attribution + knockout, paraphrases, stated reasons
 - `goat/pile_counts.py`: Pile co-occurrence counts via infini-gram
-- `goat/summarize_sweep.py`, `goat/summarize_deep.py`, `figures/make_*.py`: tables and figures
+- `goat/summarize_sweep.py`, `goat/summarize_deep.py`: tables; `figures/make_final.py`: every figure
 - `out/`: per-model results (`pipeline/*.npz`, `deep/*.json`, `sweep_summary.csv`)
 
 ## Run
@@ -29,8 +29,7 @@ Every figure is in `figures/`.
     bash goat/sweep.sh            # models in goat/sweep_models.txt
     bash goat/deep.sh             # models in goat/deep_models.txt
     .venv/Scripts/python goat/summarize_sweep.py
-    PYTHONPATH=figures .venv/Scripts/python figures/make_sweep.py
-    PYTHONPATH=figures .venv/Scripts/python figures/make_v4.py
+    .venv/Scripts/python figures/make_final.py
 
 Figures are named by tweet order (`tNN_*.png`); superseded ones are in `figures/archive/`.
 

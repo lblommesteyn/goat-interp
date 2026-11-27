@@ -98,4 +98,4 @@ Caveats:
 **13/**
 Next: SAE features on player tokens, and training tiny models on stats-only vs narrative-only text to see which one invents a GOAT debate.
 
-Code, data and every figure: [link]
+Code, data and every figure: https://github.com/lblommesteyn/goat-interp

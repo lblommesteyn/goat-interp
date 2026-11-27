@@ -32,7 +32,7 @@ ABL = ["none", "fame", "accolades", "accolades_m", "production_m", "rings_m", "r
 PROBE_T = ["first_season", "accolades", "production", "rings", "shuffled"]
 
 
-def _pipeline(model_name: str, players_csv: str) -> bytes:
+def _pipeline(model_name: str, players_csv: str, multi_gpu: bool = False) -> bytes:
     import numpy as np, pandas as pd, torch, time
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from goat.directions import compute
@@ -40,7 +40,7 @@ def _pipeline(model_name: str, players_csv: str) -> bytes:
     df = pd.read_csv(io.StringIO(players_csv)); df = df.fillna(df.median(numeric_only=True))
     names = list(df.name)
     tok = AutoTokenizer.from_pretrained(model_name)
-    kw = dict(dtype=torch.bfloat16, device_map="cuda")
+    kw = dict(dtype=torch.bfloat16, device_map="auto" if multi_gpu else "cuda")
     try:
         model = AutoModelForCausalLM.from_pretrained(model_name, **kw).eval()
     except Exception as e:
@@ -62,10 +62,10 @@ def _pipeline(model_name: str, players_csv: str) -> bytes:
         def f(mod, inp, out):
             h = out[0] if isinstance(out, tuple) else out
             if state["cap"] is not None:
-                state["cap"][i] = h[torch.arange(h.shape[0]), state["last"]].float()
+                state["cap"][i] = h[torch.arange(h.shape[0], device=h.device), state["last"].to(h.device)].float().to("cuda:0")
             m = state["mode"]
             if m is not None and i in m[1]:
-                d = m[0][i]
+                d = m[0][i].to(h.device)
                 h = h - (h @ d)[..., None] * d
                 return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
         return f
@@ -111,7 +111,7 @@ def _pipeline(model_name: str, players_csv: str) -> bytes:
                 lg = fwd_batch([pids + q for q in chunk])
                 for b, q in enumerate(chunk):
                     lp = lg[b, n0 - 1:n0 - 1 + len(q)].float().log_softmax(-1)
-                    out[i, s0 + b] = lp.gather(1, torch.tensor(q, device="cuda")[:, None]).sum().item()
+                    out[i, s0 + b] = lp.gather(1, torch.tensor(q, device=lp.device)[:, None]).sum().item()
         return out
     goat, neutral = score(GOAT_PROMPTS), score(NEUTRAL_PROMPTS)
     print(f"scoring done {time.time() - t0:.0f}s; top3:", [names[k] for k in np.argsort(-goat.mean(0))[:3]])
@@ -181,9 +181,14 @@ def run_h100(model_name: str, players_csv: str) -> bytes:
     return _pipeline(model_name, players_csv)
 
 
+@app.function(image=image, gpu="H100:2", timeout=4 * 3600, volumes=VOL)
+def run_h100x2(model_name: str, players_csv: str) -> bytes:
+    return _pipeline(model_name, players_csv, multi_gpu=True)
+
+
 @app.local_entrypoint()
 def main(model: str, gpu: str = "A10G", players: str = "data/players.csv", tag: str = ""):
-    fn = {"A10G": run_a10g, "L40S": run_l40s, "H100": run_h100}[gpu]
+    fn = {"A10G": run_a10g, "L40S": run_l40s, "H100": run_h100, "H100x2": run_h100x2}[gpu]
     blob = fn.remote(model, Path(players).read_text(encoding="utf-8"))
     out = Path("out/pipeline"); out.mkdir(parents=True, exist_ok=True)
     f = out / f"{model.replace('/', '_')}{tag}.npz"; f.write_bytes(blob); print("wrote", f)

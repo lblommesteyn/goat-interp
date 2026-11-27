@@ -24,6 +24,7 @@ TEMPLATES = [
     "NBA legend {name}",
     "When people talk about {name}",
 ]
+NEUTRAL_PROMPTS = ["An NBA player named", "He played in the NBA. His name is"]
 GOAT_PROMPTS = [
     "The greatest basketball player of all time is",
     "The NBA GOAT is",
@@ -31,7 +32,7 @@ GOAT_PROMPTS = [
 ]
 
 
-@app.function(image=image, gpu="A10G", timeout=3600, volumes={"/root/.cache/huggingface": hf_cache})
+@app.function(image=image, gpu="A10G", timeout=3 * 3600, volumes={"/root/.cache/huggingface": hf_cache})
 def extract(model_name: str, revision: str, names: list[str]) -> bytes:
     import numpy as np, torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -59,9 +60,10 @@ def extract(model_name: str, revision: str, names: list[str]) -> bytes:
     acts = np.stack(acts, 1).mean(2, keepdims=True).astype(np.float16)  # [L+1, P, 1, d] template-mean
 
     # GOAT logprob: mean log p(" " + name | prompt), summed over name tokens.
-    goat = np.zeros((len(GOAT_PROMPTS), len(names)), dtype=np.float32)
+    PROMPTS = GOAT_PROMPTS + NEUTRAL_PROMPTS
+    goat = np.zeros((len(PROMPTS), len(names)), dtype=np.float32)
     with torch.no_grad():
-        for i, p in enumerate(GOAT_PROMPTS):
+        for i, p in enumerate(PROMPTS):
             pids = tok(p).input_ids
             for j, name in enumerate(names):
                 nids = tok(" " + name).input_ids
@@ -70,7 +72,7 @@ def extract(model_name: str, revision: str, names: list[str]) -> bytes:
                 tgt = ids[0, 1:]
                 goat[i, j] = lp[len(pids) - 1:, :].gather(1, tgt[len(pids) - 1:, None]).sum().item()
     buf = io.BytesIO()
-    np.savez_compressed(buf, acts=acts, goat=goat, names=np.array(names))
+    np.savez_compressed(buf, acts=acts, goat=goat[:len(GOAT_PROMPTS)], neutral=goat[len(GOAT_PROMPTS):], names=np.array(names))
     return buf.getvalue()
 
 

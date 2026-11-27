@@ -19,7 +19,7 @@ image = modal.Image.debian_slim(python_version="3.12").pip_install(
     "torch==2.6.0", "transformers>=4.46", "accelerate", "numpy", "huggingface_hub")
 hf_cache = modal.Volume.from_name("goat-hf-cache", create_if_missing=True)
 
-MODEL, REV = "EleutherAI/pythia-1.4b-deduped", "step143000"
+REV = "step143000"
 GOAT_PROMPTS = [
     "The greatest basketball player of all time is",
     "The NBA GOAT is",
@@ -35,7 +35,7 @@ ABL_CONCEPTS = ["none", "rings", "accolades", "acc_only", "prod_only", "random"]
 
 
 @app.function(image=image, gpu="A10G", timeout=3 * 3600, volumes={"/root/.cache/huggingface": hf_cache})
-def run(names: list[str], top: list[str], dirs_blob: bytes) -> bytes:
+def run(names: list[str], top: list[str], dirs_blob: bytes, MODEL: str, steer: bool, abl_concepts: list[str]) -> bytes:
     import numpy as np, torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from huggingface_hub import snapshot_download, HfApi
@@ -49,6 +49,7 @@ def run(names: list[str], top: list[str], dirs_blob: bytes) -> bytes:
     dirs = {k[:-4]: torch.tensor(D[k], dtype=torch.float16).cuda() for k in D.files if k.endswith("_dir")}
     sig = {k[:-6]: D[k] for k in D.files if k.endswith("_sigma")}
     layers = model.gpt_neox.layers  # hidden_states[L] == output of layers[L-1]
+    ABL_LAYERS = list(range(len(layers) // 3, len(layers) + 1))  # 1.4b: 8..24
 
     state = {"mode": None}
 
@@ -106,7 +107,7 @@ def run(names: list[str], top: list[str], dirs_blob: bytes) -> bytes:
     base = np.array([h2h(a, b, None) for a, b in pairs], np.float32)
     res["h2h_pairs"] = np.array([f"{a}|{b}" for a, b in pairs])
     res["h2h_base"] = base
-    for SL in STEER_LS:
+    for SL in (STEER_LS if steer else []):
         for c in STEER_CONCEPTS:
             k = f"h2h_L{SL}_{c}"
             res[k] = np.array([[h2h(a, b, ("steer", c, al, SL)) for a, b in pairs] for al in ALPHAS], np.float32)
@@ -114,7 +115,7 @@ def run(names: list[str], top: list[str], dirs_blob: bytes) -> bytes:
     res["alphas"] = np.array(ALPHAS)
 
     # 3. ablation re-rank
-    for c in ABL_CONCEPTS:
+    for c in abl_concepts:
         state["mode"] = None if c == "none" else ("ablate", c)
         res[f"abl_{c}"] = score_all(GOAT_PROMPTS)
         res[f"ablneutral_{c}"] = score_all(NEUTRAL_PROMPTS[:1])
@@ -124,9 +125,11 @@ def run(names: list[str], top: list[str], dirs_blob: bytes) -> bytes:
 
 
 @app.local_entrypoint()
-def main(players: str = "data/players.csv", dirs: str = "out/directions.npz", topn: int = 20):
+def main(players: str = "data/players.csv", dirs: str = "out/directions.npz", topn: int = 20,
+         model: str = "EleutherAI/pythia-1.4b-deduped", steer: bool = False,
+         abl: str = "none,fame,accolades,accolades_m,production_m,rings_m,random", out: str = "out/causal_v3.npz"):
     rows = list(csv.DictReader(open(players, encoding="utf-8")))
     names = [r["name"] for r in rows]
     top = [r["name"] for r in sorted(rows, key=lambda r: -float(r["accolades"]))[:topn]]
-    blob = run.remote(names, top, Path(dirs).read_bytes())
-    Path("out/causal_v2.npz").write_bytes(blob); print("wrote out/causal.npz")
+    blob = run.remote(names, top, Path(dirs).read_bytes(), model, steer, abl.split(","))
+    Path(out).write_bytes(blob); print("wrote", out)

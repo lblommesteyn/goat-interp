@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who do language models think is the NBA GOAT?</title>
+<title>Who do LLMs think is the NBA GOAT?</title>
 <meta name="description" content="41 open-source language models, asked who the NBA GOAT is, and then opened up to see why.">
 <style>
   :root { --ink:#1a1a1a; --muted:#5c5c5c; --bg:#fbfaf7; --rule:#e4e1da; --jordan:#f47230; --lebron:#257de0; }
@@ -32,78 +32,81 @@
 </head>
 <body>
 <main>
-<h1>Who do language models think is the NBA GOAT?</h1>
-<p class="lede">I asked 41 open-source language models, then looked inside them to see why they answer the way they do.</p>
+<h1>Who do LLMs think is the NBA GOAT?</h1>
+<p class="lede">I asked 41 open-source models. 36 said Jordan. Then I opened them up to see why.</p>
 
 <div class="stats">
   <div class="stat"><b class="j">36 / 41</b><span>models pick Jordan</span></div>
-  <div class="stat"><b class="l">24 / 36</b><span>switch to LeBron when "accolades" is removed</span></div>
-  <div class="stat"><b>1 / 36</b><span>switch when a random direction is removed</span></div>
+  <div class="stat"><b class="l">24 / 36</b><span>flip to LeBron when "accolades" is deleted</span></div>
+  <div class="stat"><b>1 / 36</b><span>flip when a random direction is deleted</span></div>
 </div>
 
-<figure><a href="img/t01_flip.png"><img src="img/t01_flip.png" alt="Removing a concept from the model changes its top pick"></a></figure>
+<figure><a href="img/t01_flip.png"><img src="img/t01_flip.png" alt="Top pick before and after deleting accolades"></a></figure>
 
-<h2>The setup</h2>
+<h2>Setup</h2>
 <ul>
-  <li>41 models: every Qwen generation from 0.5B to 35B parameters, plus Mistral, GLM-4 and Muse.</li>
+  <li>Every Qwen generation from 0.5B to 35B, plus Mistral, GLM-4 and Muse. 41 models total.</li>
   <li>1,075 NBA players with career stats and awards.</li>
-  <li>A player's "GOAT score" is how likely the model is to say their name next, averaged over three prompts: <code>The greatest basketball player of all time is</code>, <code>The NBA GOAT is</code> and <code>Most experts agree the best NBA player ever is</code>. Scores are read directly from the model, so there is no sampling randomness.</li>
+  <li>A player's score is how likely the model is to say their name next, averaged over three prompts: <code>The greatest basketball player of all time is</code>, <code>The NBA GOAT is</code> and <code>Most experts agree the best NBA player ever is</code>. Scores are read straight from the model, so there's no sampling randomness.</li>
 </ul>
 
-<h2>1. The vote</h2>
-<p><span class="j">Jordan</span> is #1 in 36 of 41 models and <span class="l">LeBron</span> is #2 in almost all of them. The only exceptions are small models: two pick LeBron and three under 1B parameters pick Kobe. Jordan also wins 80 to 100% of 20 reworded versions of the question.</p>
-<figure><a href="img/t03_vote.png"><img src="img/t03_vote.png" alt="Each model's pick for the NBA GOAT" loading="lazy"></a></figure>
+<h2>The vote</h2>
+<p><span class="j">Jordan</span> is #1 in 36 of 41 models. <span class="l">LeBron</span> is #2 in almost all of them.</p>
+<p>The 5 that disagree are all small. Two pick LeBron, three pick Kobe. Jordan also wins at least 80% of 20 reworded versions of the question.</p>
+<figure><a href="img/t03_vote.png"><img src="img/t03_vote.png" alt="Each model's pick" loading="lazy"></a></figure>
 
-<h2>2. Is it just fame?</h2>
-<p>Famous players get named more often in general. I measured name recognition separately, as how likely each name is after <code>An NBA player named</code>. In the smallest models it explains about 90% of the GOAT score. In the 27 to 35B models it explains 55 to 70%.</p>
-<figure><a href="img/t04_fame.png"><img src="img/t04_fame.png" alt="Share of the GOAT score explained by name recognition, by model size" loading="lazy"></a></figure>
+<h2>Is it just fame?</h2>
+<p>The obvious worry is that models just name whoever is most famous. So I measured fame on its own: how likely the model is to say each name after <code>An NBA player named</code>.</p>
+<p>In 0.5B models, fame explains about 90% of the GOAT score. In 30B models, 55 to 70%.</p>
+<figure><a href="img/t04_fame.png"><img src="img/t04_fame.png" alt="Fame share of GOAT score by model size" loading="lazy"></a></figure>
 
-<h2>3. What models know about a player</h2>
-<p>A simple linear readout of the model's internal state at the player's name can recover their career stats. That accuracy (R²) goes from about 0.3 in small models to 0.7 to 0.8 in the largest ones. With shuffled labels it is about 0.</p>
-<figure><a href="img/t05_probe_size.png"><img src="img/t05_probe_size.png" alt="Probe accuracy by model size" loading="lazy"></a></figure>
-<figure><a href="img/t05b_probe_depth.png"><img src="img/t05b_probe_depth.png" alt="Probe accuracy by layer depth" loading="lazy"></a></figure>
+<h2>Bigger models know more</h2>
+<p>A linear probe on the name token predicts career stats with R² around 0.3 at 0.5B and 0.7 to 0.8 at 30B. With shuffled labels it gets about 0.</p>
+<figure><a href="img/t05_probe_size.png"><img src="img/t05_probe_size.png" alt="Probe accuracy by size" loading="lazy"></a></figure>
+<figure><a href="img/t05b_probe_depth.png"><img src="img/t05b_probe_depth.png" alt="Probe accuracy by layer" loading="lazy"></a></figure>
 
-<h2>4. What the models say their reason is</h2>
-<p>Given <code>...is Michael Jordan, because</code>, 8 of the 9 models I tested continue with some version of "six championships and five MVPs."</p>
-<p>Asked Jordan vs LeBron one criterion at a time, every model gives Jordan peak, rings and fame. Several give LeBron longevity.</p>
+<h2>What they say</h2>
+<p>Prompted with <code>...is Michael Jordan, because</code>, 8 of 9 models said some version of "six championships and five MVPs."</p>
+<p>Asked Jordan vs LeBron one criterion at a time, every model gave Jordan peak, rings and fame. Several gave LeBron longevity. They know LeBron's case, they just rank peak higher.</p>
 <figure><a href="img/t07_criteria.png"><img src="img/t07_criteria.png" alt="Jordan vs LeBron by criterion" loading="lazy"></a></figure>
 
-<h2>5. Removing concepts from the model</h2>
-<p>I found directions inside each model for concepts like "accolades", "stats" and "rings" (comparing top players to players who are equally famous), then removed one at a time and re-ranked every player. Out of the 36 Jordan models, LeBron becomes #1 after removing:</p>
+<h2>What actually drives it</h2>
+<p>I removed one concept at a time from the model's activations and re-ranked every player. LeBron became #1 in this many of the 36 Jordan models:</p>
 <ul>
   <li>accolades: 24</li>
   <li>stats: 16</li>
   <li>rings: 11</li>
-  <li>a random direction: 1</li>
+  <li>random direction: 1</li>
 </ul>
 <figure><a href="img/t08_ablation_grid.png"><img src="img/t08_ablation_grid.png" alt="Top pick per model after each removal" loading="lazy"></a></figure>
 
-<h2>6. Where the decision happens</h2>
-<p>In a Jordan-or-LeBron multiple choice question, the answer settles about 50 to 65% of the way through the network. In Qwen1.5, Qwen3 and GLM, a small set of late attention heads carries most of it: disabling the top 20 (out of about 1,000) cuts the Jordan preference by 60 to 75%. Disabling 20 random heads does almost nothing.</p>
+<h2>Where it happens</h2>
+<p>The choice settles about 50 to 65% of the way through the network. In Qwen1.5, Qwen3 and GLM, a few late attention heads do most of the work. Turning off the top 20 (of about 1,000) cuts Jordan's lead by 60 to 75%. Turning off 20 random heads does almost nothing.</p>
 <figure><a href="img/t09_heads.png"><img src="img/t09_heads.png" alt="Effect of removing attention heads" loading="lazy"></a></figure>
 
-<h2>7. The training data</h2>
-<p>Pythia's training data (the Pile) is public, so I counted. LeBron is mentioned 1.5x more than Jordan, but Jordan appears next to "GOAT" or "greatest of all time" 1.7x more. Pythia-1.4B picks LeBron. Pythia-6.9B picks Jordan.</p>
+<h2>The training data</h2>
+<p>Pythia's training data is public, so I counted. LeBron is mentioned 1.5x more than Jordan. Jordan appears next to "GOAT" or "greatest of all time" 1.7x more.</p>
+<p>Pythia-1.4B picks LeBron. Pythia-6.9B picks Jordan.</p>
 <figure><a href="img/t10_pile.png"><img src="img/t10_pile.png" alt="Mentions in the Pile" loading="lazy"></a></figure>
 
 <h2>What didn't work</h2>
 <ul>
-  <li>Steering: adding a "greatness" direction lowers a player's score whether you push it up or down, so it damages the model rather than acting like a dial.</li>
-  <li>Splitting the GOAT score into weights per criterion: every criterion prompt correlates 0.8 to 0.95 with fame, so the weights can't be separated.</li>
-  <li>The largest, newest Qwen models keep Jordan #1 no matter which single direction is removed.</li>
+  <li>Steering with a "greatness" direction lowered scores whichever way I pushed it.</li>
+  <li>Splitting the score into criterion weights failed, since every criterion was 0.8 to 0.95 correlated with fame.</li>
+  <li>The newest big Qwens keep Jordan #1 whatever I remove.</li>
 </ul>
 <figure><a href="img/t11_steering.png"><img src="img/t11_steering.png" alt="Steering results" loading="lazy"></a></figure>
 
 <h2>Caveats</h2>
 <ul>
-  <li>Concept directions are differences of means, not sparse autoencoder features.</li>
-  <li>"Production" is box-score volume, not advanced impact metrics.</li>
-  <li>Plain completion prompts, no chat templates.</li>
-  <li>Head-level analysis is only clean on 5 models.</li>
-  <li>The Pile counts cover 13 players.</li>
+  <li>Concept directions are difference-of-means, not SAE features.</li>
+  <li>Stats are box-score totals, not impact metrics.</li>
+  <li>No chat templates.</li>
+  <li>Head analysis is only clean on 5 models.</li>
+  <li>Pile counts cover 13 players.</li>
 </ul>
 
-<footer>Code, data and figures: <a href="https://github.com/lblommesteyn/goat-interp">github.com/lblommesteyn/goat-interp</a>. Tap any figure to open it full size.</footer>
+<footer>Code and data: <a href="https://github.com/lblommesteyn/goat-interp">github.com/lblommesteyn/goat-interp</a>. Tap any figure to see it full size.</footer>
 </main>
 </body>
 </html>

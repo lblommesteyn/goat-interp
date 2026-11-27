@@ -47,7 +47,7 @@
 <ul>
   <li>Every Qwen generation from 0.5B to 35B, plus Mistral, GLM-4 and Muse. 41 models total.</li>
   <li>1,075 NBA players with career stats and awards.</li>
-  <li>A player's score is how likely the model is to say their name next, averaged over three prompts: <code>The greatest basketball player of all time is</code>, <code>The NBA GOAT is</code> and <code>Most experts agree the best NBA player ever is</code>. Scores are read straight from the model, so there's no sampling randomness.</li>
+  <li>I give each model the start of a sentence and check how likely it is to finish it with each player's name. The most likely name is that model's GOAT. I average over three sentence starts: <code>The greatest basketball player of all time is</code>, <code>The NBA GOAT is</code> and <code>Most experts agree the best NBA player ever is</code>. Scores are read straight from the model, so there's no sampling randomness.</li>
 </ul>
 
 <h2>The vote</h2>

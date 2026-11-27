@@ -1,88 +1,101 @@
 # X thread: goat-interp
 
-Images: one per tweet, in figures/. Post order below.
+One image per tweet where marked, all in figures/. Tweets over 280 chars need X Premium.
 
 ---
 
 **1/**
-I asked 5 language models who the NBA GOAT is, then opened them up to see *why* they answer the way they do.
+I asked 41 open-source language models who the NBA GOAT is, then opened them up to see why.
 
-Every model 6.9B+ says Jordan. But delete one concept from inside the model and the crown goes to LeBron. 🧵
+36 say Jordan. But find the "accolades" direction inside the model, delete it, and in 2 out of 3 of them LeBron takes the crown. 🧵
 
-[fig0_cross_model_goat.png]
+[fig10_sweep_flip.png]
 
 **2/**
 Setup:
-- 1,075 NBA players, labeled from stats.nba.com: career production (pts/reb/ast) and accolades (MVPs, Finals MVPs, rings, All-NBA, All-Star, DPOY)
-- 5 open-weight models: Pythia-1.4B, Pythia-6.9B, Qwen3-8B, GLM-4-9B, Muse-Glimmer-30B
-- GOAT score = log p(name | "The greatest basketball player of all time is"), averaged over 3 prompts
+- 41 models: every Qwen generation (1.5, 2, 2.5, 3, 3.5, 3.6, 3.8) from 0.5B to 35B, Mistral/Ministral, GLM-4, Meta's Muse-Glimmer-30B
+- 1,075 NBA players with career stats + accolades from stats.nba.com
+- GOAT score = log p(player | "The greatest basketball player of all time is")
 
 **3/**
-Only the smallest model (Pythia-1.4B) picks LeBron, by 1.6%. It also has Steve Nash at #5.
+The vote: Jordan #1 in 36 of 41 models, LeBron #2 in almost all of them.
 
-Every bigger model: Jordan #1, LeBron #2. Then Kobe, Magic, Kareem, Wilt, Russell depending on the model.
+The only dissenters are tiny: Qwen2.5-3B and Qwen3-0.6B pick LeBron, three sub-1B models pick Kobe.
+
+Jordan also wins 80-100% of 20 reworded versions of the question in every model I checked.
 
 **4/**
-Obvious confound: fame. Famous players get named more, period.
+First confound: fame. Famous players get named more, full stop.
 
-So I measured name recognition: log p(name | "An NBA player named").
+I measured name recognition as log p(name | "An NBA player named"). In 0.5B models it explains ~90% of the GOAT score. At 27-35B, 55-70%.
 
-In Pythia-1.4B it explains 90% of the GOAT score. In Muse-30B only 55%, while stats + accolades add 8x more (0.17 vs 0.02).
+Small models vote on fame. Bigger ones look at the résumé.
 
-Small models vote on fame. Big ones look at the résumé.
-
-[fig3x_cross_model_fame.png]
+[fig8_sweep_fame.png]
 
 **5/**
-What do the models actually know about a player from the name alone?
+What does a model know about a player from the name alone?
 
-Linear probes on the residual stream at the name token. Bigger models encode everything better: era R² 0.48 → 0.93, career production 0.34 → 0.83, rings 0.10 → 0.48.
+Linear probes on the residual stream at the name token: career production goes from R² ~0.3 at 0.5B to 0.7-0.8 at 27-35B, in every family. Shuffled-label control ≈ 0.
 
-Shuffled-label control ≈ 0 for every model.
-
-[fig6_cross_model_probes.png]
+[fig9_sweep_probe.png]
 
 **6/**
-Probes are correlation. For causation: build a direction for each concept, project it out of the residual stream (middle-to-last layers), re-rank all 1,075 players.
+So why Jordan? Ask them and every model says the same thing.
 
-Key detail: the raw "accolades" direction is mostly fame (cosine 0.87 in Pythia-1.4B). So I fame-matched them: top-decile players vs. players with *equal* name recognition.
+Prefill "...is Michael Jordan, because" and 8 of the 9 models I tested continue with some version of "six championships and five MVPs." (Pythia just says "he is the greatest player.")
+
+That's the human argument, recited back. Is it actually what drives the pick?
 
 **7/**
-Results across Qwen3-8B, GLM-4-9B and Muse-30B:
+I asked Jordan vs LeBron criterion by criterion, forced choice, both answer orders averaged.
 
-- random direction: nothing changes
-- remove fame-matched STATS: LeBron takes #1
-- remove fame-matched ACCOLADES: LeBron takes #1
+Every model gives Jordan peak, rings and fame. Most also give him Finals and clutch. Several give LeBron longevity.
 
-Three labs, same result. Jordan's #1 rests on what the model knows about greatness. Take that away and the most-talked-about modern player wins by default.
+They know LeBron's case. They just weigh peak over longevity.
 
-[fig7_cross_model_ablation.png]
+[fig11_criteria.png]
 
 **8/**
-Fun side effects:
-- remove FAME in Muse-30B or Pythia-1.4B → Bill Russell becomes the GOAT
-- remove rings in GLM → Russell (11 rings) falls #5 → #50
-- strip greatness from Muse → LaMelo Ball and Giannis rise into the top 3
+Causal test: build concept directions (fame-matched: top-decile players vs players with equal name recognition) and project them out of the residual stream.
+
+Of 36 Jordan models, LeBron becomes #1 after deleting:
+- accolades: 24 (67%)
+- stats: 16 (44%)
+- rings: 11 (31%)
+- a random direction: 1 (3%)
 
 **9/**
-Things that didn't work, for honesty:
+Where is the decision made? Direct logit attribution on "Who is the GOAT? (A)/(B)".
 
-Steering. Pushing a player's representation along a "greatness" direction makes the model like them less *in both directions*. It's damage, not a dial. (Pythia-1.4B, norm-matched random control.)
+It settles about 50-65% of the way through the network, and in Qwen1.5, Qwen3 and GLM a small set of late attention heads carries it. Knock out the top 20 (of ~1,000) and the Jordan preference drops 60-75%. 20 random heads: nothing.
+
+[fig12_knockout.png]
+
+**10/**
+Where does that come from? For Pythia the training data (the Pile) is public, so I counted.
+
+LeBron is mentioned 1.5x MORE than Jordan. But Jordan appears next to "GOAT" / "greatest of all time" 1.7x more.
+
+Pythia-1.4B follows raw mentions and picks LeBron. Pythia-6.9B weights the association ~3x more and picks Jordan.
+
+**11/**
+What didn't work:
+- steering: pushing a "greatness" direction makes the model like the player less in BOTH directions. Damage, not a dial
+- trying to decompose the GOAT score into criteria weights: every open-ended criterion prompt correlates 0.8-0.95 with fame, so the weights aren't identifiable
+- the biggest, newest Qwens keep Jordan #1 no matter what single direction I delete
 
 [fig5_steering.png]
 
-**10/**
-Also: the Pythia models break the pattern. In Pythia-6.9B, ablations scramble the whole ranking and LeBron collapses while Jordan survives. Could be the 2020-era training data, could be something else. I don't know yet, so I'm not claiming the result for Pythia.
-
-**11/**
+**12/**
 Caveats:
 - concept directions are difference-of-means, not SAE features
 - "production" = box-score volume, not BPM/RAPM
 - raw completion prompts, no chat templates
-- the probe method differs slightly between Pythia (sklearn ridge) and the rest (kernel ridge)
-- I tried Inkling too, but every Inkling release that fits on one GPU is quantized in a format transformers can't load
+- head attribution only validated on 5 models (hybrid linear-attention Qwens and Muse don't decompose cleanly)
+- Pile counts: 13 players, suggestive only
 
-**12/**
+**13/**
 Next: SAE features on player tokens, and training tiny models on stats-only vs narrative-only text to see which one invents a GOAT debate.
 
 Code, data and every figure: [link]

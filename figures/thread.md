@@ -72,7 +72,7 @@ Steering. Pushing a player's representation along a "greatness" direction makes 
 [fig5_steering.png]
 
 **10/**
-Also: the Pythia models break the pattern. In Pythia-6.9B, ablations scramble the whole ranking and LeBron collapses while Jordan survives. 2020-era training data, older architecture, messier representations. I'm not claiming the result for Pythia.
+Also: the Pythia models break the pattern. In Pythia-6.9B, ablations scramble the whole ranking and LeBron collapses while Jordan survives. Could be the 2020-era training data, could be something else. I don't know yet, so I'm not claiming the result for Pythia.
 
 **11/**
 Caveats:

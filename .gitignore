@@ -9,5 +9,8 @@ out/*
 !out/deep/
 !out/sweep_summary.csv
 !out/pile_counts.json
+!out/circuit/
+out/circuit/logs/
+!out/tiny/
 out/pipeline/*smoke*
 figures/thread.md

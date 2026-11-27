@@ -1,27 +1,36 @@
 # goat-interp
 
-Does an LLM hold an internal "player greatness" variable, and is it built from
-production (stats) or narrative (rings, MVPs, media volume)?
+Who do language models think the NBA GOAT is, and why? Mechanistic interpretability across 41
+open-weight LMs (every Qwen generation 0.5B-35B, Mistral/Ministral, GLM-4, Muse-Glimmer-30B, Pythia).
 
-## Pipeline
-1. `data/build_labels.py`: all-time leaders seed (stats.nba.com) -> career totals + awards -> `data/players.csv`
-2. `goat/modal_extract.py`: Pythia (open data + training checkpoints) on Modal A10G; residual
-   stream at the player-name token for every layer, plus GOAT-prompt logprobs.
-3. `goat/probe.py`: ridge probes per layer (production vs accolades vs era, shuffled control),
-   and how much of the model's GOAT preference each explains.
+## Findings
+- Jordan is #1 in 36 of 41 models. Only sub-4B models pick LeBron (2) or Kobe (3).
+- Name recognition explains ~90% of the GOAT score in 0.5B models and 55-70% at 27-35B.
+- Linear probes at the player-name token recover career production at R² ~0.3 (0.5B) to 0.7-0.8 (27-35B).
+- Projecting out a fame-matched "accolades" direction makes LeBron #1 in 24 of 36 Jordan-first models
+  (stats 16, rings 11, fame 13, random direction 1).
+- Forced choice per criterion: models give Jordan peak, rings and fame; several give LeBron longevity.
+- In Qwen1.5-7B, Qwen3-8B and GLM-4-9B, ~20 late attention heads carry 60-75% of the Jordan preference.
+- Pile (Pythia's corpus): LeBron is mentioned 1.5x more, Jordan co-occurs with "GOAT"/"greatest" 1.7x more.
+- Didn't work: steering (damage, not a dial); decomposing the GOAT score into criterion weights.
 
-## Next
-- Causal: steer along the probe direction, check whether head-to-head GOAT prompts flip.
-- Ablate the "rings" direction and re-rank.
-- Checkpoint sweep: when does greatness become linearly decodable?
-- Phase 2: train small stats-only / narrative-only / both models from scratch (pcslurm) and compare.
+See `figures/thread.md` for the write-up and `figures/*.png` for every figure.
+
+## Layout
+- `data/build_labels.py` -> `data/players.csv`: 1,075 players, career totals + awards (stats.nba.com)
+- `goat/modal_pipeline.py`: per-model extraction, probes, fame-matched directions, ablations (Modal GPU)
+- `goat/modal_deep.py`: criteria, logit lens, head attribution + knockout, paraphrases, stated reasons
+- `goat/pile_counts.py`: Pile co-occurrence counts via infini-gram
+- `goat/summarize_sweep.py`, `goat/summarize_deep.py`, `figures/make_*.py`: tables and figures
+- `out/`: per-model results (`pipeline/*.npz`, `deep/*.json`, `sweep_summary.csv`)
 
 ## Run
     .venv/Scripts/python data/build_labels.py --topx 250
-    .venv/Scripts/modal run goat/modal_extract.py --revisions main
-    .venv/Scripts/python goat/probe.py out/acts/EleutherAI_pythia-1.4b-deduped__main.npz
+    bash goat/sweep.sh            # models in goat/sweep_models.txt
+    bash goat/deep.sh             # models in goat/deep_models.txt
+    .venv/Scripts/python goat/summarize_sweep.py
+    PYTHONPATH=figures .venv/Scripts/python figures/make_sweep.py
 
 ## Gotcha
-Pythia-1.4b-deduped `step36000` (and `.bin` loading generally, under transformers 5.x) loads FINAL
-weights. Extraction pins the branch commit, loads safetensors, and logs a param checksum; reject any
-checkpoint whose checksum equals main (170.901). Verified distinct: step8000 78.73, step72000 133.17.
+`from_pretrained(revision=...)` silently loaded final weights for Pythia checkpoints; extraction pins
+the commit and logs a param checksum. Pythia `step36000` safetensors on the Hub are the final weights.

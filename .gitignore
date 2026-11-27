@@ -1,5 +1,12 @@
 .venv/
-out/
+
 data/cache/
 data/build.log
 __pycache__/
+figures/render.log
+out/*
+!out/pipeline/
+!out/deep/
+!out/sweep_summary.csv
+!out/pile_counts.json
+out/pipeline/*smoke*

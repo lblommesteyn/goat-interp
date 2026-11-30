@@ -14,3 +14,4 @@ out/circuit/logs/
 !out/tiny/
 out/pipeline/*smoke*
 figures/thread.md
+figures/thread2.md

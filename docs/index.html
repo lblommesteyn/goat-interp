@@ -25,6 +25,7 @@
   figure a { display:block; }
   img { width:100%; height:auto; display:block; border-radius: 8px; background:#fff; border:1px solid var(--rule); }
   code { font-size:.9em; background:#efece5; padding:1px 5px; border-radius:4px; overflow-wrap:anywhere; }
+  .pending { background:#fff6df; border:1px dashed #e0b84a; border-radius:8px; padding:10px 12px; font-size:.95rem; }
   footer { margin-top: 48px; font-size:.9rem; color:var(--muted); }
   a { color: #1b63b5; }
   @media (max-width: 480px) { body { font-size:16px; } h1 { font-size:1.6rem; } .stat b { font-size:1.3rem; } .stat { padding:10px; } }
@@ -33,7 +34,7 @@
 <body>
 <main>
 <h1>Who do LLMs think is the NBA GOAT?</h1>
-<p class="lede">I asked 41 open-source models. 36 said Jordan. Then I opened them up to see why.</p>
+<p class="lede">I asked 41 open-source models who the GOAT is. 36 said Jordan. This is me trying to figure out why.</p>
 
 <div class="stats">
   <div class="stat"><b class="j">36 / 41</b><span>models pick Jordan</span></div>
@@ -43,10 +44,14 @@
 
 <figure><a href="img/t01_flip.png"><img src="img/t01_flip.png" alt="Top pick before and after deleting accolades"></a></figure>
 
+<h2>The short version</h2>
+<p>LeBron gets mentioned more online, but Jordan gets called "the greatest" about twice as often per mention, and the models really seem to pick up the second thing. During training they learn fame first and the "greatest" part later. Inside the model the preference sits with Jordan's other facts, like the Bulls and the six rings. In Gemma you can read the features: "unrivalled" and "Hall of Fame" push Jordan, "currently" and "still" push LeBron.</p>
+<p>The "accolades" concept that drives it isn't one clean thing. It's mostly like All-Star and All-NBA selections, mixed with era, and it works across sports: Gretzky and Ali score high on it too.</p>
+
 <h2>Setup</h2>
 <ul>
   <li>Every Qwen generation from 0.5B to 35B, plus Mistral, GLM-4 and Muse. 41 models total.</li>
-  <li>1,075 NBA players with career stats and awards.</li>
+  <li>1,075 NBA players with career stats and awards. There's nothing special about that number. I took the top 250 all-time in points, rebounds, assists, steals, blocks and games played, and 1,075 is what's left after removing duplicates. The list leans toward long careers, so a short, great career could be missing, but everyone who comes up in a real GOAT argument is on it.</li>
   <li>I give each model the start of a sentence and check how likely it is to finish it with each player's name. The most likely name is that model's GOAT. I average over three sentence starts: <code>The greatest basketball player of all time is</code>, <code>The NBA GOAT is</code> and <code>Most experts agree the best NBA player ever is</code>. Scores are read straight from the model, so there's no sampling randomness.</li>
 </ul>
 
@@ -80,14 +85,76 @@
 </ul>
 <figure><a href="img/t08_ablation_grid.png"><img src="img/t08_ablation_grid.png" alt="Top pick per model after each removal" loading="lazy"></a></figure>
 
-<h2>Where it happens</h2>
-<p>The choice settles about 50 to 65% of the way through the network. In Qwen1.5, Qwen3 and GLM, a few late attention heads do most of the work. Turning off the top 20 (of about 1,000) cuts Jordan's lead by 60 to 75%. Turning off 20 random heads does almost nothing.</p>
+<h2>Where it's stored</h2>
+<p>I scrambled the "Michael Jordan" tokens, then restored the model's internals one piece at a time to see what brings the preference back.</p>
+<p>The answer: early-to-mid MLP layers at Jordan's name. That's the same place the model looks up facts like "played for the Bulls" and "six rings". In GLM-4, scrambling his name flips the pick to LeBron.</p>
+
+<h2>A correction</h2>
+<p>I first thought a few late attention heads made the call. Turning off the top 20 does cut Jordan's lead, but it also cuts the model's confidence on "capital of France" and "7 times 8". Those heads look at the answer letters, not the names. They copy the chosen letter into the answer; the decision is made earlier.</p>
 <figure><a href="img/t09_heads.png"><img src="img/t09_heads.png" alt="Effect of removing attention heads" loading="lazy"></a></figure>
+
+<h2>The actual concepts</h2>
+<p>To see what the model is weighing, I used Gemma-2-2B with Google's open sparse autoencoders, which split activations into labeled features.</p>
+<ul>
+  <li>Pushing Jordan: "unrivalled", "Hall of Fame", "famous / iconic", "record".</li>
+  <li>Pushing LeBron: "GOAT / superstar" and "currently / still".</li>
+</ul>
+<p>So Jordan wins on legacy, and LeBron gets the "still playing" features. I ran this at all 26 layers on 23 differently worded GOAT prompts. Removing the top 10 pro-Jordan features cuts Jordan's win rate from 83% of prompts to 25 to 50% at most layers from layer 5 on, and to 4% at the last layer. Removing 10 random features leaves him at 83% everywhere except the last layer (67%).</p>
+<figure><a href="img/t22_gemma_layers.png"><img src="img/t22_gemma_layers.png" alt="Gemma feature removal by layer" loading="lazy"></a></figure>
+<p>Attribution graphs (Anthropic's circuit-tracer) explain about two thirds of the computation. Zeroing the top graph features wipes out Jordan's lead over LeBron on one prompt and halves it on another, but does nothing to his lead over Kobe.</p>
+<p>I also tested whether "LeBron retired in 2024" actually helps him, since the "still playing" features push LeBron. It moves the pick about as much as "LeBron is still playing", and about as much as unrelated sentences. Any extra sentence kinda nudges these models, so I can't really show retirement matters.</p>
 
 <h2>The training data</h2>
 <p>Pythia's training data is public, so I counted. LeBron is mentioned 1.5x more than Jordan. Jordan appears next to "GOAT" or "greatest of all time" 1.7x more.</p>
-<p>Pythia-1.4B picks LeBron. Pythia-6.9B picks Jordan.</p>
-<figure><a href="img/t10_pile.png"><img src="img/t10_pile.png" alt="Mentions in the Pile" loading="lazy"></a></figure>
+<p>I redid this for all 1,075 players in the Pile and in Dolma (3 trillion tokens of web and books). Jordan gets a "GOAT" or "greatest" co-mention about twice as often per mention as LeBron. Bill Russell and Kareem are high too.</p>
+<p>Across all players, that co-mention count still predicts the models' GOAT score after controlling for plain mentions (partial r about 0.5). So a lot of this is probably just the models reading what people wrote.</p>
+<figure><a href="img/t30_dolma.png"><img src="img/t30_dolma.png" alt="GOAT co-mentions per mention in Dolma" loading="lazy"></a></figure>
+
+<h2>When the belief forms</h2>
+<p>Pythia is one of the few model families with public training data <i>and</i> public checkpoints from throughout training. I scored every player at 14 points during training for four sizes (160M to 2.8B).</p>
+<p>Early on, every size puts LeBron first. He's the more-mentioned name, and at that point the ranking is almost entirely fame. After that, the bigger models' preference for decorated players (with fame removed) keeps climbing all the way to the end of training, and the small ones plateau. The 2.8B ends on Jordan. The 1.4B ends in a near tie.</p>
+<figure><a href="img/t20_pythia_time.png"><img src="img/t20_pythia_time.png" alt="Pythia over training" loading="lazy"></a></figure>
+
+<h2>Testing it from scratch</h2>
+<p>I trained tiny GPTs from scratch on fake basketball text where I control how often each player is mentioned and praised.</p>
+<p>With stats sentences only, there's no GOAT: the pick is random. Add praise sentences and the pick follows praise, not mentions.</p>
+<p>Then I swapped Jordan's and LeBron's praise counts and changed nothing else. With real counts, LeBron is never #1 (0 of 8 runs). With the praise swapped, he's #1 in 4 of 8. In every run the GOAT score lines up more with praise than with mentions, and that gap grows during training.</p>
+<figure><a href="img/t21_tiny.png"><img src="img/t21_tiny.png" alt="Tiny models over training" loading="lazy"></a></figure>
+
+<h2>Does chat tuning change it?</h2>
+<p>One reply to the first thread: closed models are post-trained to say LeBron. That's testable with open models that come in both a base and a chat version.</p>
+<p>Six base/chat pairs (Qwen2.5, Qwen3, Mistral). On the raw A/B question, chat tuning makes every one of them <i>more</i> Jordan. But wrap the question in a chat template and most of them name LeBron, and so do the base models given the same template. Asked for one name, Qwen2.5 1.5B, 3B and 7B say "LeBron James". Asked openly, they mostly say "it's subjective".</p>
+<p>The chat format pulls the answer toward LeBron, while the tuning itself makes the preference more Jordan. I only tested open models, so this says nothing direct about the closed ones.</p>
+<figure><a href="img/t26_base_chat.png"><img src="img/t26_base_chat.png" alt="Base vs chat models" loading="lazy"></a></figure>
+
+<h2>Is "accolades" one thing?</h2>
+<p>A reply asked whether "accolades" is really one concept. It isn't. In four models (Gemma-2-2B, Qwen3-4B, Qwen3-8B, Mistral-7B) I built separate directions for All-Star, All-NBA, MVP, Finals MVP, rings and production.</p>
+<ul>
+  <li>"Accolades" is nearly the same direction as All-Star and All-NBA (cosine 0.85 to 0.95). Rings is the most separate.</li>
+  <li>Once fame is accounted for, the best predictor of where a player sits on it is when their career started. The highest players are Mikan, Cousy, Pettit, Chamberlain and Russell. So it's probably partly a "legend from the past" direction.</li>
+  <li>Removing almost any of the pieces flips the pick to LeBron. Removing random directions never does.</li>
+  <li>Removing it also hurts award facts outside basketball, so it isn't basketball-only.</li>
+</ul>
+<figure><a href="img/t27_mono_cos.png"><img src="img/t27_mono_cos.png" alt="Cosine between concept directions" loading="lazy"></a></figure>
+<figure><a href="img/t28_mono_ablate.png"><img src="img/t28_mono_ablate.png" alt="Top pick after removing each piece" loading="lazy"></a></figure>
+<p>I also rebuilt the direction 20 times from random 80% subsets of players. LeBron becomes #1 in 17 to 20 of 20 for four of five models, and 8 of 20 for Gemma. Random directions do it 0 to 5 times.</p>
+<figure><a href="img/t29_boot.png"><img src="img/t29_boot.png" alt="Bootstrap error bars" loading="lazy"></a></figure>
+
+<h2>Other sports</h2>
+<p>Same question for seven other sports. The models usually pick the celebrated icon over the record holder: Gretzky over Ovechkin in every model, Federer over Djokovic in most despite fewer Slams, Ali over Mayweather, Ruth over Bonds. Brady and Nicklaus win, but they also have the most titles.</p>
+<p>Basketball's accolades direction carries over: in all five models, other sports' legends score higher on it than journeymen.</p>
+<figure><a href="img/t25_sports.png"><img src="img/t25_sports.png" alt="Other sports" loading="lazy"></a></figure>
+
+<h2>Telling them new facts</h2>
+<p>I checked what 12 models know about LeBron's career, then put a fact before the question. "LeBron is the all-time scoring leader" moves it most, but most models still pick Jordan. Telling them LeBron has 10 rings only flips 3 of 12, which really surprised me. About half the models don't know he passed Kareem, and knowing it makes no difference to their pick.</p>
+<figure><a href="img/t23_premises.png"><img src="img/t23_premises.png" alt="Effect of premises" loading="lazy"></a></figure>
+<figure><a href="img/t24_rings.png"><img src="img/t24_rings.png" alt="Rings curve" loading="lazy"></a></figure>
+
+<h2>Checks</h2>
+<ul>
+  <li>Tokenization: subtracting each name's baseline likelihood (after "An NBA player named") still has Jordan beating LeBron in 37 of 41 models.</li>
+  <li>Language: asked in Chinese, all 9 Qwen models still pick Jordan on the A/B question.</li>
+</ul>
 
 <h2>What didn't work</h2>
 <ul>
@@ -99,11 +166,12 @@
 
 <h2>Caveats</h2>
 <ul>
-  <li>Concept directions are difference-of-means, not SAE features.</li>
+  <li>Concept directions in the big sweep are difference-of-means. The SAE work is only on one 2B model.</li>
   <li>Stats are box-score totals, not impact metrics.</li>
-  <li>No chat templates.</li>
-  <li>Head analysis is only clean on 5 models.</li>
-  <li>Pile counts cover 13 players.</li>
+  <li>Only open models. Nothing here is a direct test of closed chat models.</li>
+  <li>The tiny models are trained on synthetic text, so they're probably a lot cleaner than real data.</li>
+  <li>Prompt premises are noisy: even irrelevant sentences shift the margin, so only compare them against the controls.</li>
+  <li>The Gemma "accolades" result is weaker than in the other models (8 of 20 resamples).</li>
 </ul>
 
 <footer>Code and data: <a href="https://github.com/lblommesteyn/goat-interp">github.com/lblommesteyn/goat-interp</a>. Tap any figure to see it full size.</footer>

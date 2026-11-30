@@ -85,15 +85,14 @@ g = json.load(open(D / "gemma/features.json"))
 Ls = sorted(map(int, g["layers"]))
 mj10 = [g["layers"][str(L)]["abl_mj_top10"]["frac_mj"] if g["layers"][str(L)]["abl_mj_top10"] else np.nan for L in Ls]
 rnd10 = [np.mean([r["frac_mj"] for r in g["layers"][str(L)]["abl_random10"]]) for L in Ls]
-fig, ax = fig_(right=0.8, left=0.17)
+fig, ax = fig_(h=5, right=0.95, left=0.17, top=0.76, bottom=0.15)
 ax.axhline(g["base_frac_mj"], color=INK2, lw=1, ls=":")
-ax.plot(Ls, rnd10, color=CTRL, lw=2, marker="o", ms=4); ax.plot(Ls, mj10, color=MJ_C, lw=2, marker="o", ms=4)
-ax.text(Ls[-1] + 0.6, rnd10[-1], "10 random\nfeatures", fontsize=12, va="center")
-ax.text(Ls[-1] + 0.6, mj10[-1], "top 10\npro-Jordan", fontsize=12, va="center", color=INK)
-ax.set_ylim(0, 1.02); ax.set_xlabel("Gemma-2-2B layer"); ax.set_ylabel("share of prompts\nJordan beats LeBron")
+ax.plot(Ls, rnd10, color=CTRL, lw=2, marker="o", ms=4, label="remove 10 random features"); ax.plot(Ls, mj10, color=MJ_C, lw=2, marker="o", ms=4, label="remove top 10 pro-Jordan features")
+ax.legend(loc="lower left", fontsize=12)
+ax.set_ylim(0, 1.02); ax.set_xlabel("Gemma-2-2B layer"); ax.set_ylabel("Jordan beats LeBron")
 ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
 save(fig, "Removing Jordan's features, layer by layer", "t22_gemma_layers.png",
-     f"23 reworded GOAT prompts. Dotted line: no removal ({g['base_frac_mj']:.0%}). Effect starts around layer 5, strongest at the last layer.")
+     f"Share of 23 reworded GOAT prompts where Jordan wins. Dotted line: nothing\nremoved ({g['base_frac_mj']:.0%}). Drops from layer 5 on, lowest at the last layer.")
 
 # ---- t23 counterfactual + retirement premises (mean shift over 12 models, pythia excluded)
 cf = [r for r in jl(D / "counterfactual.jsonl") if "pythia" not in r["model"]]
